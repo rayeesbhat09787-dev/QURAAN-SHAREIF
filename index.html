@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quran Kareem - GitHub Ready</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#0d1b2a;
+color:white;
+}
+header{
+background:#1b263b;
+padding:20px;
+text-align:center;
+}
+h1{margin:0;color:#ffd60a;}
+.container{
+max-width:900px;
+margin:auto;
+padding:20px;
+}
+.surah{
+background:#243447;
+padding:15px;
+margin:8px 0;
+border-radius:8px;
+cursor:pointer;
+}
+.surah:hover{
+background:#2e4a62;
+}
+.ayah{
+background:#1b263b;
+padding:15px;
+margin:10px 0;
+border-radius:8px;
+transition:0.3s;
+}
+.ayah.active{
+background:#2e4a62;
+border:2px solid #ffd60a;
+}
+.arabic{
+font-size:24px;
+text-align:right;
+line-height:1.8;
+}
+.translation{
+font-size:16px;
+color:#ccc;
+margin-top:5px;
+}
+button{
+background:#ffd60a;
+border:none;
+padding:8px 12px;
+border-radius:6px;
+cursor:pointer;
+margin-top:10px;
+font-weight:bold;
+}
+audio{
+width:100%;
+margin:15px 0;
+}
+#surahTitle{
+font-size:22px;
+margin:15px 0;
+color:#ffd60a;
+text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🕌 Quran Kareem</h1>
+<p>Audio + English & Urdu Translation</p>
+</header>
+
+<div class="container">
+<div id="content">Loading Surahs...</div>
+</div>
+
+<script>
+const content=document.getElementById("content");
+let ayahs=[];
+let currentIndex=0;
+let audioPlayer=new Audio();
+let surahName="";
+
+/* LOAD SURAH LIST */
+function loadSurahs(){
+content.innerHTML="Loading Surahs...";
+fetch("https://api.alquran.cloud/v1/surah")
+.then(res=>res.json())
+.then(data=>{
+content.innerHTML="";
+data.data.forEach(surah=>{
+let div=document.createElement("div");
+div.className="surah";
+div.innerHTML=`${surah.number}. ${surah.englishName} - ${surah.name}`;
+div.onclick=()=>loadSurah(surah.number);
+content.appendChild(div);
+});
+})
+.catch(()=>{
+content.innerHTML="Failed to load Surahs. Check internet.";
+});
+}
+
+/* LOAD SURAH WITH AUDIO AND TRANSLATION */
+function loadSurah(num){
+content.innerHTML="Loading Surah...";
+audioPlayer.pause();
+audioPlayer.src="";
+currentIndex=0;
+
+/* Use Promise.all to fetch Arabic, English, Urdu */
+Promise.all([
+fetch(`https://api.alquran.cloud/v1/surah/${num}/ar.alafasy`).then(r=>r.json()),
+fetch(`https://api.alquran.cloud/v1/surah/${num}/en.asad`).then(r=>r.json()),
+fetch(`https://api.alquran.cloud/v1/surah/${num}/ur.jalandhry`).then(r=>r.json())
+]).then(results=>{
+const [arabicData, engData, urduData]=results;
+ayahs=arabicData.data.ayahs.map((a,i)=>({
+audio: a.audio,
+arabic: a.text,
+english: engData.data.ayahs[i].text,
+urdu: urduData.data.ayahs[i].text
+}));
+surahName=`${arabicData.data.englishName} - ${arabicData.data.name}`;
+displaySurah();
+}).catch(err=>{
+content.innerHTML="Failed to load Surah data. Try again.";
+console.error(err);
+});
+}
+
+/* DISPLAY SURAH WITH BACK BUTTON */
+function displaySurah(){
+content.innerHTML="";
+
+/* Back button */
+let backBtn=document.createElement("button");
+backBtn.innerText="⬅ Back to Surahs";
+backBtn.onclick=function(){
+audioPlayer.pause();
+loadSurahs();
+};
+content.appendChild(backBtn);
+
+/* Surah title */
+let title=document.createElement("div");
+title.id="surahTitle";
+title.innerText=surahName;
+content.appendChild(title);
+
+/* Play Surah button */
+let playBtn=document.createElement("button");
+playBtn.innerText="▶ Play Surah";
+playBtn.onclick=startPlayback;
+content.appendChild(playBtn);
+
+/* Show ayahs */
+ayahs.forEach((a,i)=>{
+let div=document.createElement("div");
+div.className="ayah";
+div.id="ayah-"+i;
+div.innerHTML=`
+<div class="arabic">${a.arabic}</div>
+<div class="translation"><strong>EN:</strong> ${a.english}<br><strong>UR:</strong> ${a.urdu}</div>
+`;
+content.appendChild(div);
+});
+}
+
+/* PLAY AYAH AUDIO SEQUENTIALLY */
+function startPlayback(){
+currentIndex=0;
+playNext();
+}
+
+function playNext(){
+if(currentIndex>=ayahs.length) return;
+
+/* Highlight ayah */
+document.querySelectorAll(".ayah").forEach(el=>el.classList.remove("active"));
+let active=document.getElementById("ayah-"+currentIndex);
+if(active){
+active.classList.add("active");
+active.scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+/* Play ayah audio */
+audioPlayer.src=ayahs[currentIndex].audio;
+audioPlayer.play();
+
+audioPlayer.onended=function(){
+currentIndex++;
+playNext();
+};
+}
+
+/* INIT */
+loadSurahs();
+</script>
+
+</body>
+</html>
